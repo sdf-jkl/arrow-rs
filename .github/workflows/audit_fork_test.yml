@@ -1,0 +1,8 @@
+name: audit fork test
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  audit:
+    uses: $/.github/workflows/audit.yml
