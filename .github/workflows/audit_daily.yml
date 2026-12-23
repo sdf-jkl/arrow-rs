@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
+# SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
+
+name: daily audit
+
+# Pull requests and the merge queue only fail on advisories they introduce, so
+# this run is what reports new advisories against dependencies already on main.
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    uses: $/.github/workflows/audit.yml
+
+  report-failure:
+    name: Report daily audit failure
+    needs: audit
+    if: failure() && github.event_name == 'schedule' && github.repository == 'apache/arrow-rs'
+    runs-on: ubuntu-slim
+    permissions:
+      issues: write
+    steps:
+      - uses: $/.github/actions/report-daily-failure
+        with:
+          title: Daily security audit failed

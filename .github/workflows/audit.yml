@@ -4,7 +4,8 @@
 
 name: audit
 
-# Triggered by ci.yml, which owns event routing and concurrency.
+# Triggered by ci.yml, which owns event routing and concurrency, and daily by
+# audit_daily.yml.
 on:
   workflow_call:
 
@@ -18,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          # Pull request and merge queue commits have the base as first parent.
+          fetch-depth: 2
           persist-credentials: false
       - name: Install cargo-audit
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02  # v2.91.1
@@ -26,4 +29,17 @@ jobs:
       - name: Run audit check
         # ubuntu-slim has no Rust toolchain to dispatch `cargo audit`, so
         # call the binary directly.
-        run: cargo-audit audit
+        run: |
+          cargo-audit audit update-db
+          ignore=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            # Fail only on advisories that the base does not already have.
+            # If the base audit breaks, nothing is ignored.
+            for id in $(git show HEAD^1:Cargo.lock \
+              | cargo-audit audit --no-fetch --json --file - \
+              | jq -r '.vulnerabilities.list | map(.advisory.id) | unique[]'); do
+              echo "::warning::$id is already on the base branch and does not fail this check"
+              ignore+=(--ignore "$id")
+            done
+          fi
+          cargo-audit audit --no-fetch "${ignore[@]}"

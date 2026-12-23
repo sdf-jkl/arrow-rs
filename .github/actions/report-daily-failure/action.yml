@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
+# SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
+
+name: Report daily failure
+description: "Open an issue when a scheduled workflow fails, unless one is already open. Requires issues: write"
+inputs:
+  title:
+    description: "Issue title, also used to find an issue that is already open"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+      env:
+        TITLE: ${{ inputs.title }}
+      with:
+        script: |
+          const { TITLE: title, GITHUB_WORKFLOW_REF: workflowRef } = process.env;
+          const [, workflowFile] = workflowRef.match(/([^/]+)@/);
+          const pages = github.paginate.iterator(github.rest.issues.listForRepo, {
+            ...context.repo, state: 'open', per_page: 100,
+          });
+          for await (const { data: issues } of pages) {
+            if (issues.some(issue => !issue.pull_request && issue.title === title)) {
+              return;
+            }
+          }
+          const repositoryUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}`;
+          await github.rest.issues.create({
+            ...context.repo,
+            title,
+            labels: ['development-process'],
+            body: [
+              `The daily run failed: ${repositoryUrl}/actions/runs/${context.runId}`,
+              `Commit: ${context.sha}`,
+              `Check [subsequent runs](${repositoryUrl}/actions/workflows/${workflowFile}) and close this issue once the workflow passes again.`,
+              'Further failures will not create another alert while this issue is open.',
+            ].join('\n\n'),
+          });

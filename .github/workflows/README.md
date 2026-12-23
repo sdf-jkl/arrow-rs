@@ -20,6 +20,10 @@ workflow's **Run workflow** button or
 Failed scheduled runs in `apache/arrow-rs` open a `Daily Miri checks failed` issue
 unless one is already open. Close the issue after Miri passes again to allow new alerts.
 
+`cargo audit` fails pull requests and merge queue entries only on advisories that their base
+does not already have. The `daily audit` workflow checks all of `main` at 02:47 UTC and opens a
+`Daily security audit failed` issue in the same way.
+
 New jobs that are small and short should use `runs-on: ubuntu-slim`, as ASF Infra recommends.
 These runners have 1 vCPU, 5 GB of memory, no Docker engine and a 15-minute hard limit, but
 they usually start much sooner than `ubuntu-latest` when the shared ASF runner pool is busy.
